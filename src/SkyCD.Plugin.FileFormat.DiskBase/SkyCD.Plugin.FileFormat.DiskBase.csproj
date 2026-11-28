@@ -11,9 +11,9 @@
         <AssemblyTitle>DiskBase QDR Import</AssemblyTitle>
     </PropertyGroup>
     <PropertyGroup>
-        <Version>0.1.0</Version>
+        <Version>0.1.1</Version>
         <PackageId>SkyCD.Plugin.FileFormat.DiskBase</PackageId>
-        <Description>Import DiskBase QDR catalogs. Original application https://sourceforge.net/projects/diskbase/</Description>
+        <Description>Import DiskBase QDR catalogs.</Description>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <PackageLicenseFile>LICENSE</PackageLicenseFile>
         <PackageProjectUrl>https://github.com/SkyCD/SkyCD.Plugin.FileFormat.DiskBase</PackageProjectUrl>
