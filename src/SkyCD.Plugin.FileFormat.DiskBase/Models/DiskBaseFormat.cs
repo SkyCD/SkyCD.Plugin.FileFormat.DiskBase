@@ -1,7 +1,7 @@
 using System;
 using System.Globalization;
 using System.Text;
-using SkyCD.Plugin.EncodingProfiles;
+using SkyCD.Text.Encodings;
 using SkyCD.Plugin.FileFormat.DiskBase.Exceptions;
 
 namespace SkyCD.Plugin.FileFormat.DiskBase.Models;
