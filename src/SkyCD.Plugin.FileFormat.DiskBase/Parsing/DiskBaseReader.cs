@@ -1,18 +1,19 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Threading;
 using SkyCD.Plugin.FileFormat.DiskBase.Exceptions;
 using SkyCD.Plugin.FileFormat.DiskBase.Models;
+using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Plugin.FileFormat.DiskBase.Parsing;
 
-internal sealed class DiskBaseReader(Stream source, Encoding encoding, CancellationToken cancellationToken)
+internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encoding encoding, CancellationToken cancellationToken)
 {
-    private readonly BinaryReader reader = new(source, Encoding.UTF8, leaveOpen: true);
-    private readonly List<Dictionary<string, object?>> rows = [];
+    private readonly List<CatalogRecord> records = [];
     private readonly List<(uint Offset, string ParentId, long DirectoryOffset)> fileLists = [];
     private readonly List<(uint Offset, Dictionary<string, object?> Properties)> descriptions = [];
     private int nodeCount;
@@ -50,15 +51,16 @@ internal sealed class DiskBaseReader(Stream source, Encoding encoding, Cancellat
         }
     }
 
-    internal static IReadOnlyList<Dictionary<string, object?>> Read(Stream source, int codePage, CancellationToken cancellationToken)
+    internal static IReadOnlyList<CatalogRecord> Read(Stream source, int codePage, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ValidateHeader(source);
-        var parser = new DiskBaseReader(source, DiskBaseFormat.GetEncoding(codePage), cancellationToken);
+        using var reader = new BinaryReader(source, Encoding.UTF8, leaveOpen: true);
+        var parser = new DiskBaseReader(source, reader, DiskBaseFormat.GetEncoding(codePage), cancellationToken);
         return parser.ReadCatalog();
     }
 
-    private IReadOnlyList<Dictionary<string, object?>> ReadCatalog()
+    private IReadOnlyList<CatalogRecord> ReadCatalog()
     {
         source.Position = DiskBaseFormat.KeyOffset + 8;
         var count = reader.ReadInt32();
@@ -108,7 +110,7 @@ internal sealed class DiskBaseReader(Stream source, Encoding encoding, Cancellat
             properties["Description"] = Decode(ReadBytes((int)(end - source.Position), end));
         }
 
-        return rows;
+        return records;
     }
 
     private void ReadTree(uint offset)
@@ -176,7 +178,7 @@ internal sealed class DiskBaseReader(Stream source, Encoding encoding, Cancellat
             ["DiskBaseCodePage"] = encoding.CodePage.ToString(CultureInfo.InvariantCulture)
         };
         AddTime(properties, "DiskBaseScanDate", scanDate);
-        AddRow(mediaId, null, "media", name, 0, properties);
+        AddRecord(mediaId, null, CatalogRecordKind.Media, name, 0, properties);
 
         var stack = new Stack<(string ParentId, int Remaining, bool Root)>();
         stack.Push((mediaId, 1, true));
@@ -238,7 +240,7 @@ internal sealed class DiskBaseReader(Stream source, Encoding encoding, Cancellat
                     throw new DiskBaseFormatException("a directory has an empty name.");
                 }
 
-                AddRow(id, parentId, "folder", directoryName, size, directoryProperties);
+                AddRecord(id, parentId, CatalogRecordKind.Folder, directoryName, size, directoryProperties);
             }
 
             if (description != 0)
@@ -288,7 +290,7 @@ internal sealed class DiskBaseReader(Stream source, Encoding encoding, Cancellat
             }
 
             var properties = EntryProperties(attributes, time);
-            AddRow($"file:diskbase:{directoryOffset}:{itemOffset}", parentId, "file", name, size, properties);
+            AddRecord($"file:diskbase:{directoryOffset}:{itemOffset}", parentId, CatalogRecordKind.File, name, size, properties);
             if (description != 0)
             {
                 descriptions.Add((description, properties));
@@ -301,21 +303,19 @@ internal sealed class DiskBaseReader(Stream source, Encoding encoding, Cancellat
         }
     }
 
-    private void AddRow(string id, string? parentId, string kind, string name, long size, Dictionary<string, object?> properties)
+    private void AddRecord(string id, string? parentId, CatalogRecordKind kind, string name, long size,
+        Dictionary<string, object?> properties)
     {
         if (++nodeCount > DiskBaseFormat.MaximumNodes)
         {
             throw new DiskBaseFormatException("the catalog contains too many entries.");
         }
 
-        rows.Add(new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+        records.Add(new CatalogRecord(id, name, kind)
         {
-            ["nodeId"] = id,
-            ["parentId"] = parentId,
-            ["kind"] = kind,
-            ["name"] = name,
-            ["sizeBytes"] = size,
-            ["properties"] = properties
+            ParentId = parentId,
+            Size = size,
+            Properties = new ReadOnlyDictionary<string, object?>(properties)
         });
     }
 
