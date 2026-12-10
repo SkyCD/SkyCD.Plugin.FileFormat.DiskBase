@@ -12,7 +12,7 @@
         <AssemblyTitle>DiskBase QDR Import</AssemblyTitle>
     </PropertyGroup>
     <PropertyGroup>
-        <Version>0.1.3</Version>
+        <Version>0.1.4</Version>
         <PackageId>SkyCD.Plugin.FileFormat.DiskBase</PackageId>
         <Description>Import DiskBase QDR catalogs.</Description>
         <PackageReadmeFile>README.md</PackageReadmeFile>
@@ -20,6 +20,9 @@
         <PackageProjectUrl>https://github.com/SkyCD/SkyCD.Plugin.FileFormat.DiskBase</PackageProjectUrl>
         <RepositoryUrl>https://github.com/SkyCD/SkyCD.Plugin.FileFormat.DiskBase</RepositoryUrl>
     </PropertyGroup>
+    <ItemGroup>
+        <InternalsVisibleTo Include="SkyCD.Plugin.FileFormat.DiskBase.Tests" />
+    </ItemGroup>
     <ItemGroup>
         <None Include="../../README.md;../../LICENSE" Pack="true" PackagePath="/" />
     </ItemGroup>

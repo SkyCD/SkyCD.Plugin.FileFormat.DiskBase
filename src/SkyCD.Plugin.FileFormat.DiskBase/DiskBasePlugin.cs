@@ -1,14 +1,17 @@
-using System;
-using System.IO;
-using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.Plugin.FileFormat.DiskBase.Parsing;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.FileFormats;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
+using System.Threading;
+using System;
 
 namespace SkyCD.Plugin.FileFormat.DiskBase;
 
-public sealed class DiskBasePlugin : IFileFormatPluginCapability, IContentAwareFileFormatCapability
+public sealed class DiskBasePlugin : IFileReader, IContentAwareFileFormatCapability
 {
     private readonly int codePage;
 
@@ -48,22 +51,23 @@ public sealed class DiskBasePlugin : IFileFormatPluginCapability, IContentAwareF
         }
     }
 
-    public async Task<FileFormatReadResult> ReadAsync(FileFormatReadRequest request, CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            var rows = await Task.Run(() => DiskBaseReader.Read(request.Source, codePage, cancellationToken), cancellationToken);
-            request.Progress?.Report(100);
-            return new FileFormatReadResult { Success = true, Payload = rows };
-        }
-        catch (Exception exception) when (exception is IOException or ArgumentException or NotSupportedException or DecoderFallbackException)
-        {
-            return new FileFormatReadResult { Success = false, Error = exception.Message };
-        }
-    }
+    public FileReadResult ReadAsync(string sourcePath, CancellationToken cancellationToken = default)
+        => new(ReadRecordsAsync(sourcePath, cancellationToken), ReadOnlyDictionary<string, object?>.Empty);
 
-    public Task<FileFormatWriteResult> WriteAsync(FileFormatWriteRequest request, CancellationToken cancellationToken = default)
+    private async IAsyncEnumerable<CatalogRecord> ReadRecordsAsync(string sourcePath,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        return Task.FromResult(new FileFormatWriteResult { Success = false, Error = "DiskBase QDR import is read-only." });
+        var records = await Task.Run(() =>
+        {
+            using var source = File.OpenRead(sourcePath);
+            return DiskBaseReader.Read(source, codePage, cancellationToken);
+        }, cancellationToken);
+
+        foreach (var record in records)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return record;
+        }
+
     }
 }

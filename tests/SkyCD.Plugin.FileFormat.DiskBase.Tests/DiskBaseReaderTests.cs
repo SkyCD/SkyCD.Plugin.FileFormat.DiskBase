@@ -1,17 +1,23 @@
 using System;
 using System.Buffers.Binary;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Plugin.FileFormat.DiskBase.Exceptions;
+using SkyCD.Plugin.FileFormat.DiskBase.Parsing;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using Xunit;
 
 namespace SkyCD.Plugin.FileFormat.DiskBase.Tests;
 
-public sealed class DiskBaseReaderTests
+public sealed class DiskBaseReaderTests : IDisposable
 {
+    private readonly DirectoryInfo workspace = Directory.CreateTempSubdirectory("skycd-diskbase-reader-");
+
+    public void Dispose() => workspace.Delete(recursive: true);
+
     [Fact]
     public async Task DetectionAndReadRejectUnrelatedUnsupportedAndTruncatedData()
     {
@@ -23,20 +29,18 @@ public sealed class DiskBaseReaderTests
         BinaryPrimitives.WriteInt32LittleEndian(unsupported.AsSpan(18), 0x0500);
         foreach (var bytes in new[] { unrelated, unsupported, fixture.Bytes[..100], fixture.Bytes[..(fixture.TreeOffset + 20)] })
         {
-            using var stream = new MemoryStream(bytes, writable: false);
-            var result = await plugin.ReadAsync(Request(stream));
-            Assert.False(result.Success);
-            Assert.NotNull(result.Error);
+            await Assert.ThrowsAsync<DiskBaseFormatException>(() => ReadAsync(plugin, WriteSource(bytes)));
         }
 
-        using var staleTail = new MemoryStream(fixture.Bytes[..^1], writable: false);
-        Assert.True((await plugin.ReadAsync(Request(staleTail))).Success);
+        Assert.NotEmpty(await ReadAsync(plugin, WriteSource(fixture.Bytes[..^1])));
 
         using var invalid = new MemoryStream(unrelated);
         Assert.False(plugin.CanHandleContent(invalid, "x.qdr"));
         using var valid = new MemoryStream(fixture.Bytes);
         Assert.False(plugin.CanHandleContent(valid, "x.txt"));
+        valid.Position = 17;
         Assert.True(plugin.CanHandleContent(valid));
+        Assert.Equal(17, valid.Position);
     }
 
     [Fact]
@@ -71,10 +75,9 @@ public sealed class DiskBaseReaderTests
         foreach (var bytes in new[] { badKey, badList, badMarker, badType, oldTree, badChildren, duplicateTree,
                      badCount, negativeDirectoryCount, badDescription, badDate, badString })
         {
-            using var stream = new MemoryStream(bytes, writable: false);
-            var result = await new DiskBasePlugin().ReadAsync(Request(stream));
-            Assert.False(result.Success);
-            Assert.Contains("DiskBase", result.Error);
+            var error = await Assert.ThrowsAsync<DiskBaseFormatException>(() =>
+                ReadAsync(new DiskBasePlugin(), WriteSource(bytes)));
+            Assert.Contains("DiskBase", error.Message);
         }
     }
 
@@ -83,52 +86,108 @@ public sealed class DiskBaseReaderTests
     {
         var fixture = DiskBaseFixture.Create();
         fixture.Bytes[fixture.TreeOffset + 9 + 116 + 1] = 0xE8;
-        using var centralEuropean = new MemoryStream(fixture.Bytes, writable: false);
-        var result = await new DiskBasePlugin(1250).ReadAsync(Request(centralEuropean));
-        Assert.True(result.Success, result.Error);
-        var rows = Assert.IsAssignableFrom<IReadOnlyList<Dictionary<string, object?>>>(result.Payload);
-        Assert.Contains(rows, row => ((string)row["name"]!).StartsWith("č", StringComparison.Ordinal));
-        using var westernEuropean = new MemoryStream(fixture.Bytes, writable: false);
-        var other = await new DiskBasePlugin().ReadAsync(Request(westernEuropean));
-        Assert.True(other.Success, other.Error);
-        var otherRows = Assert.IsAssignableFrom<IReadOnlyList<Dictionary<string, object?>>>(other.Payload);
-        Assert.Contains(otherRows, row => ((string)row["name"]!).StartsWith("è", StringComparison.Ordinal));
+        var path = WriteSource(fixture.Bytes);
+        var centralEuropean = await ReadAsync(new DiskBasePlugin(1250), path);
+        Assert.Contains(centralEuropean, record => record.Name.StartsWith("č", StringComparison.Ordinal));
+        var westernEuropean = await ReadAsync(new DiskBasePlugin(), path);
+        Assert.Contains(westernEuropean, record => record.Name.StartsWith("è", StringComparison.Ordinal));
 
         fixture.Bytes[fixture.TreeOffset + 9 + 116 + 1] = 0xFF;
-        using var invalidUtf8 = new MemoryStream(fixture.Bytes, writable: false);
-        var invalid = await new DiskBasePlugin(65001).ReadAsync(Request(invalidUtf8));
-        Assert.False(invalid.Success);
-        Assert.Contains("code page", invalid.Error);
+        var error = await Assert.ThrowsAsync<DiskBaseFormatException>(() =>
+            ReadAsync(new DiskBasePlugin(65001), WriteSource(fixture.Bytes)));
+        Assert.Contains("code page", error.Message);
     }
 
     [Fact]
-    public async Task CancellationAndWritingAreHandled()
+    public async Task ExposesOnlyTheReaderRoleAndPropagatesCancellation()
     {
-        using var source = new MemoryStream(DiskBaseFixture.Create().Bytes);
+        var path = WriteSource(DiskBaseFixture.Create().Bytes);
+        var plugin = new DiskBasePlugin();
+        Assert.IsAssignableFrom<IFileReader>(plugin);
+        Assert.IsNotAssignableFrom<IFileWriter>(plugin);
+        Assert.Equal("diskbase-qdr", plugin.SupportedFormat.FormatId);
+        Assert.True(plugin.SupportedFormat.CanRead);
+        Assert.False(plugin.SupportedFormat.CanWrite);
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new DiskBasePlugin().ReadAsync(Request(source), cancellation.Token));
-        var result = await new DiskBasePlugin().WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = "diskbase-qdr",
-            Target = new MemoryStream(),
-            Payload = new object()
-        });
-        Assert.False(result.Success);
-        Assert.Contains("read-only", result.Error);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ReadAsync(plugin, path, cancellation.Token));
     }
 
     [Fact]
-    public async Task CancellationDuringTreeImportIsPropagated()
+    public void CancellationDuringTreeImportIsPropagatedByTheParser()
     {
         var fixture = DiskBaseFixture.Create();
         using var cancellation = new CancellationTokenSource();
         using var source = new CancelOnTreeSeekStream(fixture.Bytes, fixture.TreeOffset, cancellation);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            new DiskBasePlugin().ReadAsync(Request(source), cancellation.Token));
+        Assert.ThrowsAny<OperationCanceledException>(() => DiskBaseReader.Read(source, 1252, cancellation.Token));
     }
 
-    private static FileFormatReadRequest Request(Stream stream) => new() { Source = stream, FormatId = "diskbase-qdr" };
+    [Fact]
+    public async Task ReadsTypedIdsHierarchyAndDescriptionsInTheOriginalEncounterOrder()
+    {
+        var fixture = DiskBaseFixture.Create();
+        var path = WriteSource(fixture.Bytes);
+        var plugin = new DiskBasePlugin();
+        var records = await ReadAsync(plugin, path);
+
+        Assert.Equal(["café", "A", "Empty", "B", "pack.zip", "Second", "note.txt", "same.txt", "same.txt", "inside.bin", "other.dat"],
+            records.Select(record => record.Name));
+        Assert.Equal(records.Length, records.Select(record => record.Id).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(records.Select(record => record.Id), (await ReadAsync(plugin, path)).Select(record => record.Id));
+
+        var media = records[0];
+        Assert.Equal($"media:diskbase:{fixture.TreeOffset}", media.Id);
+        Assert.Equal(CatalogRecordKind.Media, media.Kind);
+        Assert.Null(media.ParentId);
+        Assert.Equal("VOL", media.Properties["DiskBaseVolumeLabel"]);
+        Assert.Equal(@"C:\source", media.Properties["DiskBaseSourcePath"]);
+        Assert.Equal("2021-02-03T04:05:06", media.Properties["DiskBaseScanDate"]);
+        var folder = records[1];
+        Assert.Equal(CatalogRecordKind.Folder, folder.Kind);
+        Assert.Equal(media.Id, folder.ParentId);
+        Assert.Equal(folder.Id, records[2].ParentId);
+        Assert.Equal("résumé", folder.Properties["Description"]);
+        Assert.True(Assert.IsType<bool>(records[4].Properties["DiskBaseArchive"]));
+
+        var note = records[6];
+        Assert.Equal($"file:diskbase:{fixture.TreeOffset + 1189}:{fixture.RootListOffset + 13}", note.Id);
+        Assert.Equal(CatalogRecordKind.File, note.Kind);
+        Assert.Equal(media.Id, note.ParentId);
+        Assert.Equal((long)uint.MaxValue, note.Size);
+        Assert.Equal("résumé", note.Properties["Description"]);
+        Assert.Equal("2021-02-03T04:05:06", note.Properties["DateModified"]);
+        Assert.Equal(folder.Id, records[7].ParentId);
+        Assert.Equal(records[3].Id, records[8].ParentId);
+        Assert.Equal(records[4].Id, records[9].ParentId);
+        Assert.Equal(records[5].Id, records[10].ParentId);
+    }
+
+    [Fact]
+    public async Task SourceFileIsClosedBeforeTheFirstRecordIsConsumed()
+    {
+        var path = WriteSource(DiskBaseFixture.Create().Bytes);
+        await using var entries = new DiskBasePlugin().ReadAsync(path).Records.GetAsyncEnumerator();
+        Assert.True(await entries.MoveNextAsync());
+
+        using var exclusive = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+        Assert.True(exclusive.Length > 0);
+    }
+
+    private string WriteSource(byte[] bytes)
+    {
+        var path = Path.Combine(workspace.FullName, Guid.NewGuid().ToString("N") + ".qdr");
+        File.WriteAllBytes(path, bytes);
+        return path;
+    }
+
+    private static async Task<CatalogRecord[]> ReadAsync(IFileReader plugin, string path,
+        CancellationToken cancellationToken = default)
+    {
+        var (records, metadata) = plugin.ReadAsync(path, cancellationToken: cancellationToken);
+        var result = await records.ToArrayAsync(cancellationToken);
+        Assert.Empty(metadata);
+        return result;
+    }
 
     private sealed class CancelOnTreeSeekStream(byte[] bytes, int treeOffset, CancellationTokenSource cancellation) : MemoryStream(bytes)
     {
