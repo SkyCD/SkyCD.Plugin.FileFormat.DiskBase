@@ -1,0 +1,7 @@
+exceptions:
+  sky_cd:
+    plugin:
+      file_format:
+        disk_base:
+          exceptions:
+            disk_base_format_exception: "This DiskBase QDR database is invalid or unsupported."

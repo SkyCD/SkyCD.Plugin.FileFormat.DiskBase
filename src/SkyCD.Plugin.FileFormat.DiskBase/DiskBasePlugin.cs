@@ -1,6 +1,7 @@
 using SkyCD.Plugin.FileFormat.DiskBase.Parsing;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Localization;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
@@ -17,6 +18,13 @@ public sealed class DiskBasePlugin : IFileReader, IContentAwareFileFormatCapabil
 
     public DiskBasePlugin() : this(1252)
     {
+    }
+
+    public DiskBasePlugin(ITranslationRegistry registry) : this()
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+        registry.RegisterCatalog(new EmbeddedTranslationCatalog(typeof(DiskBasePlugin).Assembly,
+            "SkyCD.Plugin.FileFormat.DiskBase.Translations."));
     }
 
     public DiskBasePlugin(int codePage)
