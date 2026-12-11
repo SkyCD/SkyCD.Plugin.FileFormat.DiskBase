@@ -1,0 +1,4 @@
+namespace SkyCD.Plugin.FileFormat.DiskBase.Exceptions;
+
+public sealed class DiskBaseUnsupportedVersionException(int version, int required)
+    : DiskBaseFormatException($"database versions 0x{version:X4}/0x{required:X4} are not supported.");

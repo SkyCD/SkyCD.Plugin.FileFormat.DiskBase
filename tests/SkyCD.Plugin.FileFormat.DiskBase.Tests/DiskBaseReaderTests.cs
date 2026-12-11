@@ -29,7 +29,7 @@ public sealed class DiskBaseReaderTests : IDisposable
         BinaryPrimitives.WriteInt32LittleEndian(unsupported.AsSpan(18), 0x0500);
         foreach (var bytes in new[] { unrelated, unsupported, fixture.Bytes[..100], fixture.Bytes[..(fixture.TreeOffset + 20)] })
         {
-            await Assert.ThrowsAsync<DiskBaseFormatException>(() => ReadAsync(plugin, WriteSource(bytes)));
+            await Assert.ThrowsAnyAsync<DiskBaseFormatException>(() => ReadAsync(plugin, WriteSource(bytes)));
         }
 
         Assert.NotEmpty(await ReadAsync(plugin, WriteSource(fixture.Bytes[..^1])));
@@ -75,7 +75,7 @@ public sealed class DiskBaseReaderTests : IDisposable
         foreach (var bytes in new[] { badKey, badList, badMarker, badType, oldTree, badChildren, duplicateTree,
                      badCount, negativeDirectoryCount, badDescription, badDate, badString })
         {
-            var error = await Assert.ThrowsAsync<DiskBaseFormatException>(() =>
+            var error = await Assert.ThrowsAnyAsync<DiskBaseFormatException>(() =>
                 ReadAsync(new DiskBasePlugin(), WriteSource(bytes)));
             Assert.Contains("DiskBase", error.Message);
         }
@@ -93,7 +93,7 @@ public sealed class DiskBaseReaderTests : IDisposable
         Assert.Contains(westernEuropean, record => record.Name.StartsWith("è", StringComparison.Ordinal));
 
         fixture.Bytes[fixture.TreeOffset + 9 + 116 + 1] = 0xFF;
-        var error = await Assert.ThrowsAsync<DiskBaseFormatException>(() =>
+        var error = await Assert.ThrowsAnyAsync<DiskBaseFormatException>(() =>
             ReadAsync(new DiskBasePlugin(65001), WriteSource(fixture.Bytes)));
         Assert.Contains("code page", error.Message);
     }
