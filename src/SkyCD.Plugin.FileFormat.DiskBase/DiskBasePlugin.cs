@@ -14,22 +14,13 @@ namespace SkyCD.Plugin.FileFormat.DiskBase;
 
 public sealed class DiskBasePlugin : IFileReader, IContentAwareFileFormatCapability
 {
-    private readonly int codePage;
+    internal int CodePage { get; init; } = 1252;
 
-    public DiskBasePlugin() : this(1252)
-    {
-    }
-
-    public DiskBasePlugin(ITranslationRegistry registry) : this()
+    public DiskBasePlugin(ITranslationRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
         registry.RegisterCatalog(new EmbeddedTranslationCatalog(typeof(DiskBasePlugin).Assembly,
             "SkyCD.Plugin.FileFormat.DiskBase.Translations."));
-    }
-
-    public DiskBasePlugin(int codePage)
-    {
-        this.codePage = codePage;
     }
 
     public FileFormatDescriptor SupportedFormat => new(
@@ -68,7 +59,7 @@ public sealed class DiskBasePlugin : IFileReader, IContentAwareFileFormatCapabil
         var records = await Task.Run(() =>
         {
             using var source = File.OpenRead(sourcePath);
-            return DiskBaseReader.Read(source, codePage, cancellationToken);
+            return DiskBaseReader.Read(source, CodePage, cancellationToken);
         }, cancellationToken);
 
         foreach (var record in records)

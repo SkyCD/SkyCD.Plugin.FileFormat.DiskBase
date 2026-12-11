@@ -21,7 +21,7 @@ public sealed class DiskBaseReaderTests : IDisposable
     [Fact]
     public async Task DetectionAndReadRejectUnrelatedUnsupportedAndTruncatedData()
     {
-        var plugin = new DiskBasePlugin();
+        var plugin = new DiskBasePlugin(new RecordingTranslationRegistry());
         var fixture = DiskBaseFixture.Create();
         var unrelated = (byte[])fixture.Bytes.Clone();
         unrelated[0] = 0;
@@ -76,7 +76,7 @@ public sealed class DiskBaseReaderTests : IDisposable
                      badCount, negativeDirectoryCount, badDescription, badDate, badString })
         {
             var error = await Assert.ThrowsAnyAsync<DiskBaseFormatException>(() =>
-                ReadAsync(new DiskBasePlugin(), WriteSource(bytes)));
+                ReadAsync(new DiskBasePlugin(new RecordingTranslationRegistry()), WriteSource(bytes)));
             Assert.Contains("DiskBase", error.Message);
         }
     }
@@ -87,14 +87,14 @@ public sealed class DiskBaseReaderTests : IDisposable
         var fixture = DiskBaseFixture.Create();
         fixture.Bytes[fixture.TreeOffset + 9 + 116 + 1] = 0xE8;
         var path = WriteSource(fixture.Bytes);
-        var centralEuropean = await ReadAsync(new DiskBasePlugin(1250), path);
+        var centralEuropean = await ReadAsync(new DiskBasePlugin(new RecordingTranslationRegistry()) { CodePage = 1250 }, path);
         Assert.Contains(centralEuropean, record => record.Name.StartsWith("č", StringComparison.Ordinal));
-        var westernEuropean = await ReadAsync(new DiskBasePlugin(), path);
+        var westernEuropean = await ReadAsync(new DiskBasePlugin(new RecordingTranslationRegistry()), path);
         Assert.Contains(westernEuropean, record => record.Name.StartsWith("è", StringComparison.Ordinal));
 
         fixture.Bytes[fixture.TreeOffset + 9 + 116 + 1] = 0xFF;
         var error = await Assert.ThrowsAnyAsync<DiskBaseFormatException>(() =>
-            ReadAsync(new DiskBasePlugin(65001), WriteSource(fixture.Bytes)));
+            ReadAsync(new DiskBasePlugin(new RecordingTranslationRegistry()) { CodePage = 65001 }, WriteSource(fixture.Bytes)));
         Assert.Contains("code page", error.Message);
     }
 
@@ -102,7 +102,7 @@ public sealed class DiskBaseReaderTests : IDisposable
     public async Task ExposesOnlyTheReaderRoleAndPropagatesCancellation()
     {
         var path = WriteSource(DiskBaseFixture.Create().Bytes);
-        var plugin = new DiskBasePlugin();
+        var plugin = new DiskBasePlugin(new RecordingTranslationRegistry());
         Assert.IsAssignableFrom<IFileReader>(plugin);
         Assert.IsNotAssignableFrom<IFileWriter>(plugin);
         Assert.Equal("diskbase-qdr", plugin.SupportedFormat.FormatId);
@@ -127,7 +127,7 @@ public sealed class DiskBaseReaderTests : IDisposable
     {
         var fixture = DiskBaseFixture.Create();
         var path = WriteSource(fixture.Bytes);
-        var plugin = new DiskBasePlugin();
+        var plugin = new DiskBasePlugin(new RecordingTranslationRegistry());
         var records = await ReadAsync(plugin, path);
 
         Assert.Equal(["café", "A", "Empty", "B", "pack.zip", "Second", "note.txt", "same.txt", "same.txt", "inside.bin", "other.dat"],
@@ -166,7 +166,7 @@ public sealed class DiskBaseReaderTests : IDisposable
     public async Task SourceFileIsClosedBeforeTheFirstRecordIsConsumed()
     {
         var path = WriteSource(DiskBaseFixture.Create().Bytes);
-        await using var entries = new DiskBasePlugin().ReadAsync(path).Records.GetAsyncEnumerator();
+        await using var entries = new DiskBasePlugin(new RecordingTranslationRegistry()).ReadAsync(path).Records.GetAsyncEnumerator();
         Assert.True(await entries.MoveNextAsync());
 
         using var exclusive = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);

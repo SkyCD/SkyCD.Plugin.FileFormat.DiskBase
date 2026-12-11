@@ -1,4 +1,5 @@
-using SkyCD.Testing;
+using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Localization;
 using Xunit;
 
 namespace SkyCD.Plugin.FileFormat.DiskBase.Tests;
@@ -6,10 +7,14 @@ namespace SkyCD.Plugin.FileFormat.DiskBase.Tests;
 public sealed class PluginAssemblyTests
 {
     [Fact]
-    public void AssemblyExposesPluginCapabilities()
+    public void AssemblyExposesReaderCapabilityWithRegistryConstructor()
     {
-        var metadata = PluginAssemblyMetadata.Inspect(System.Reflection.Assembly.Load("SkyCD.Plugin.FileFormat.DiskBase"));
+        var constructor = Assert.Single(typeof(DiskBasePlugin).GetConstructors());
+        var parameter = Assert.Single(constructor.GetParameters());
+        Assert.Equal(typeof(ITranslationRegistry), parameter.ParameterType);
 
-        Assert.NotEmpty(metadata.CapabilityTypes);
+        var capability = constructor.Invoke([new RecordingTranslationRegistry()]);
+        Assert.IsAssignableFrom<IFileReader>(capability);
+        Assert.IsAssignableFrom<IContentAwareFileFormatCapability>(capability);
     }
 }

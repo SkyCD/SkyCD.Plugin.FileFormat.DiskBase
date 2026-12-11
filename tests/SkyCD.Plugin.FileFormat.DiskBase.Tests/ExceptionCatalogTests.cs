@@ -11,7 +11,7 @@ public sealed class ExceptionCatalogTests
     [Fact]
     public void CapabilityRegistersEnglishAndLithuanianExceptionCatalogs()
     {
-        var registry = new RecordingRegistry();
+        var registry = new RecordingTranslationRegistry();
         _ = new DiskBasePlugin(registry);
 
         var catalog = Assert.IsType<EmbeddedTranslationCatalog>(registry.Catalog);
@@ -25,7 +25,7 @@ public sealed class ExceptionCatalogTests
     [InlineData("lt")]
     public void CatalogCoversEveryConcreteReaderException(string culture)
     {
-        var registry = new RecordingRegistry();
+        var registry = new RecordingTranslationRegistry();
         _ = new DiskBasePlugin(registry);
 
         var catalog = Assert.IsType<EmbeddedTranslationCatalog>(registry.Catalog);
@@ -39,12 +39,5 @@ public sealed class ExceptionCatalogTests
             var key = JsonNamingPolicy.SnakeCaseLower.ConvertName(exceptionType.Name);
             Assert.Contains($"            {key}: \"", yaml);
         });
-    }
-
-    private sealed class RecordingRegistry : ITranslationRegistry
-    {
-        public EmbeddedTranslationCatalog? Catalog { get; private set; }
-
-        public void RegisterCatalog(EmbeddedTranslationCatalog catalog) => Catalog = catalog;
     }
 }
