@@ -26,7 +26,7 @@ internal static class DiskBaseFormat
         }
         catch (DecoderFallbackException)
         {
-            throw new DiskBaseFormatException($"text cannot be decoded using code page {encoding.CodePage}.");
+            throw new DiskBaseTextDecodeException(encoding.CodePage);
         }
     }
 
@@ -47,7 +47,7 @@ internal static class DiskBaseFormat
         }
         catch (ArgumentOutOfRangeException)
         {
-            throw new DiskBaseFormatException("a DOS timestamp is invalid.");
+            throw new DiskBaseInvalidDosTimestampException();
         }
     }
 }

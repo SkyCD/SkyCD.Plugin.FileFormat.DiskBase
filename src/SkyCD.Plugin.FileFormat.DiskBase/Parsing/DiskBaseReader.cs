@@ -22,21 +22,21 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
     {
         if (!stream.CanRead || !stream.CanSeek || stream.Length < DiskBaseFormat.DataOffset)
         {
-            throw new DiskBaseFormatException("the header or key table is truncated, or the stream is not seekable.");
+            throw new DiskBaseIncompleteHeaderException();
         }
 
         using var input = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
         stream.Position = 0;
         if (!input.ReadBytes(DiskBaseFormat.Signature.Length).AsSpan().SequenceEqual(DiskBaseFormat.Signature))
         {
-            throw new DiskBaseFormatException("the QuickDir signature is missing.");
+            throw new DiskBaseMissingSignatureException();
         }
 
         var version = input.ReadInt32();
         var required = input.ReadInt32();
         if (version != DiskBaseFormat.Version || required != DiskBaseFormat.Version)
         {
-            throw new DiskBaseFormatException($"database versions 0x{version:X4}/0x{required:X4} are not supported.");
+            throw new DiskBaseUnsupportedVersionException(version, required);
         }
 
         stream.Position = DiskBaseFormat.KeyOffset;
@@ -47,7 +47,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
         var deleted = input.ReadInt32();
         if (keySize != 10000 || count < 0 || count > keySize || valid < 0 || valid > count || deleted < 0 || deleted > count)
         {
-            throw new DiskBaseFormatException("the key table header is invalid.");
+            throw new DiskBaseInvalidKeyTableHeaderException();
         }
     }
 
@@ -79,7 +79,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
 
             if (!seen.Add(offset))
             {
-                throw new DiskBaseFormatException("multiple active keys reference the same tree.");
+                throw new DiskBaseDuplicateTreeKeyException();
             }
 
             keys.Add(offset);
@@ -103,7 +103,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
             var end = BeginRecord(offset, 12, versioned: false, minimumSize: 15);
             if (end - source.Position - 6 > 65000)
             {
-                throw new DiskBaseFormatException("a description exceeds 65000 bytes.");
+                throw new DiskBaseDescriptionLengthLimitException();
             }
 
             source.Position += 6;
@@ -150,7 +150,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
 
         if (string.IsNullOrWhiteSpace(name))
         {
-            throw new DiskBaseFormatException("an active disk has an empty name.");
+            throw new DiskBaseEmptyDiskNameException();
         }
 
         var mediaId = $"media:diskbase:{offset}";
@@ -187,7 +187,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
             cancellationToken.ThrowIfCancellationRequested();
             if (stack.Count > DiskBaseFormat.MaximumDepth)
             {
-                throw new DiskBaseFormatException("the tree exceeds the supported depth.");
+                throw new DiskBaseTreeDepthLimitException();
             }
 
             var (parentId, remaining, root) = stack.Pop();
@@ -201,7 +201,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
             var marker = ReadInt16(end);
             if (children < 0 || marker != unchecked((short)-children) || children > (end - source.Position) / 44)
             {
-                throw new DiskBaseFormatException("a directory count or record version is invalid.");
+                throw new DiskBaseInvalidDirectoryHeaderException();
             }
 
             var description = ReadUInt32(end);
@@ -216,7 +216,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
             var directoryName = ShortString(end) + extension;
             if (fileCount < 0 || totalSize < 0)
             {
-                throw new DiskBaseFormatException("a directory file count or total size is invalid.");
+                throw new DiskBaseInvalidDirectorySizeException();
             }
 
             var directoryProperties = EntryProperties(attributes, time);
@@ -237,7 +237,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
             {
                 if (string.IsNullOrWhiteSpace(directoryName))
                 {
-                    throw new DiskBaseFormatException("a directory has an empty name.");
+                    throw new DiskBaseEmptyDirectoryNameException();
                 }
 
                 AddRecord(id, parentId, CatalogRecordKind.Folder, directoryName, size, directoryProperties);
@@ -261,7 +261,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
 
         if (source.Position != end)
         {
-            throw new DiskBaseFormatException("the tree length does not match its directory records.");
+            throw new DiskBaseTreeLengthMismatchException();
         }
     }
 
@@ -271,7 +271,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
         var count = ReadInt32(end);
         if (count < 0 || count > (end - source.Position) / 20 || count > DiskBaseFormat.MaximumNodes - nodeCount)
         {
-            throw new DiskBaseFormatException("the file-list count is invalid.");
+            throw new DiskBaseInvalidFileListCountException();
         }
 
         for (var i = 0; i < count; i++)
@@ -286,7 +286,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
             var name = ShortString(end) + extension;
             if (string.IsNullOrWhiteSpace(name))
             {
-                throw new DiskBaseFormatException("a file has an empty name.");
+                throw new DiskBaseEmptyFileNameException();
             }
 
             var properties = EntryProperties(attributes, time);
@@ -299,7 +299,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
 
         if (source.Position != end)
         {
-            throw new DiskBaseFormatException("the file-list length does not match its records.");
+            throw new DiskBaseFileListLengthMismatchException();
         }
     }
 
@@ -308,7 +308,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
     {
         if (++nodeCount > DiskBaseFormat.MaximumNodes)
         {
-            throw new DiskBaseFormatException("the catalog contains too many entries.");
+            throw new DiskBaseCatalogEntryLimitException();
         }
 
         records.Add(new CatalogRecord(id, name, kind)
@@ -343,7 +343,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
     {
         if (offset < DiskBaseFormat.DataOffset || (long)offset + 9 > source.Length)
         {
-            throw new DiskBaseFormatException("a record offset is outside the data area.");
+            throw new DiskBaseInvalidRecordOffsetException();
         }
 
         source.Position = offset;
@@ -353,7 +353,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
         var expected = versioned ? unchecked(0u - size) : ~size;
         if (recordType != type || inverse != expected || size < minimumSize || (long)offset + size > source.Length)
         {
-            throw new DiskBaseFormatException("a record has an invalid type, version, size, or length marker.");
+            throw new DiskBaseInvalidRecordMarkerException();
         }
 
         return (long)offset + size;
@@ -364,7 +364,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
         var bytes = ReadBytes(size, end);
         if (bytes[0] >= size)
         {
-            throw new DiskBaseFormatException("a fixed string has an invalid length.");
+            throw new DiskBaseInvalidStringLengthException();
         }
 
         return Decode(bytes.AsSpan(1, bytes[0]).ToArray());
@@ -385,7 +385,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
         var bytes = reader.ReadBytes(count);
         if (bytes.Length != count)
         {
-            throw new DiskBaseFormatException("a record is truncated.");
+            throw new DiskBaseTruncatedRecordException();
         }
 
         return bytes;
@@ -407,7 +407,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
     {
         if (count < 0 || source.Position > end || count > end - source.Position)
         {
-            throw new DiskBaseFormatException("a record is truncated.");
+            throw new DiskBaseTruncatedRecordException();
         }
     }
 }
