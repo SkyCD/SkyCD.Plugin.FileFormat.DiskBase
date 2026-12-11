@@ -30,6 +30,9 @@ public sealed class ExceptionCatalogTests
 
         var catalog = Assert.IsType<EmbeddedTranslationCatalog>(registry.Catalog);
         var yaml = Assert.IsType<string>(catalog.GetCatalog(culture));
+        Assert.Contains("0x{0:X4}", yaml);
+        Assert.Contains("0x{1:X4}", yaml);
+        Assert.Contains("{0}.", yaml);
         var baseType = typeof(DiskBaseFormatException);
         var exceptionTypes = baseType.Assembly.GetTypes()
             .Where(type => !type.IsAbstract && type.IsSubclassOf(baseType)).ToArray();
@@ -39,5 +42,14 @@ public sealed class ExceptionCatalogTests
             var key = JsonNamingPolicy.SnakeCaseLower.ConvertName(exceptionType.Name);
             Assert.Contains($"            {key}: \"", yaml);
         });
+    }
+
+    [Fact]
+    public void FormattingArgumentsPreserveNumericVersionAndCodePageValues()
+    {
+        Assert.Equal(new object[] { 0x100, 0x101 },
+            ExceptionTranslationKey.GetArguments(new DiskBaseUnsupportedVersionException(0x100, 0x101)));
+        Assert.Equal(1252,
+            Assert.IsType<int>(Assert.Single(ExceptionTranslationKey.GetArguments(new DiskBaseTextDecodeException(1252)))));
     }
 }
