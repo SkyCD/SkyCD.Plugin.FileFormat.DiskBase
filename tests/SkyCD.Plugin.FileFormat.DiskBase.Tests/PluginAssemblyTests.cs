@@ -1,3 +1,4 @@
+using SkyCD.SDK.Services;
 using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Localization;
 using Xunit;
@@ -11,9 +12,9 @@ public sealed class PluginAssemblyTests
     {
         var constructor = Assert.Single(typeof(DiskBasePlugin).GetConstructors());
         var parameter = Assert.Single(constructor.GetParameters());
-        Assert.Equal(typeof(ITranslationRegistry), parameter.ParameterType);
+        Assert.Equal(typeof(ITranslationService), parameter.ParameterType);
 
-        var capability = constructor.Invoke([new RecordingTranslationRegistry()]);
+        var capability = constructor.Invoke([new RecordingTranslationService()]);
         Assert.IsAssignableFrom<IFileReader>(capability);
         Assert.IsAssignableFrom<IContentAwareFileFormatCapability>(capability);
     }
