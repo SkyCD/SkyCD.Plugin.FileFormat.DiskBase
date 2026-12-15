@@ -1,3 +1,4 @@
+using SkyCD.SDK.Services;
 using SkyCD.Plugin.FileFormat.DiskBase.Parsing;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
@@ -16,7 +17,7 @@ public sealed class DiskBasePlugin : IFileReader, IContentAwareFileFormatCapabil
 {
     internal int CodePage { get; init; } = 1252;
 
-    public DiskBasePlugin(ITranslationRegistry registry)
+    public DiskBasePlugin(ITranslationService registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
         registry.RegisterCatalog(new EmbeddedTranslationCatalog(typeof(DiskBasePlugin).Assembly,
