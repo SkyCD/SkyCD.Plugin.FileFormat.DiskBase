@@ -49,15 +49,15 @@ Imported from each DiskBase catalog:
 
 - **Discs**: every disc the catalog holds becomes its own top level entry, named as you named it in
   DiskBase, for example `Backups 2003`.
-- **Folders**: the folder tree under each disc, nested as recorded, so a file recorded inside
-  `Photos\2003\Holiday` sits under three folder levels you can step through.
-- **Files**: one entry per recorded file, with the name and size DiskBase stored. A file name recorded
-  in two folders appears under both, because the names came from different places.
+- **Folders**: the folder tree under each disc, nested as recorded, so a file kept in `Photos\2003`
+  sits under two levels you can step through.
+- **Files**: one entry per recorded file, with the name and size DiskBase stored. Two folders can each
+  hold a file with the same name, and both entries are imported.
 - **Descriptions**: the note text DiskBase kept for a disc, folder or file, carried as `Description`.
-- **Details on every disc and folder** on Properties (`Alt+Enter`): `DateModified` when the catalog
-  holds a readable date, `DiskBaseAttributes` with the attribute number as recorded, `DiskBaseArchive`
-  saying whether the entry carries the archive flag, `DiskBaseFilesInFolder` with the number of files
-  recorded directly inside, and `DiskBaseFolderFilesBytes` with their combined size.
+- **Details on Properties** (`Alt+Enter`). Every entry carries `DateModified` when the catalog holds a
+  readable date, `DiskBaseAttributes` with the attribute number as recorded, and `DiskBaseArchive`
+  saying whether the entry carries the archive flag. Folders add `DiskBaseFilesInFolder` with the
+  number of files recorded directly inside and `DiskBaseFolderFilesBytes` with their combined size.
 - **Disc details** beyond that: the volume label in `DiskBaseVolumeLabel`, where it came from in
   `DiskBaseSourcePath` and `DiskBaseOriginalDrive`, the scan date in `DiskBaseScanDate`, capacity and
   free space in `DiskBaseCapacityBytes` and `DiskBaseFreeBytes`, recorded totals in
@@ -65,8 +65,9 @@ Imported from each DiskBase catalog:
   `DiskBaseDirectoryCount`, `DiskBaseFileCount`, `DiskBaseArchiveCount`, `DiskBaseArchiveDirectoryCount`
   and `DiskBaseArchiveFileCount`, the file system and its flags in `DiskBaseFileSystem` and
   `DiskBaseFileSystemFlags`, and the disk geometry in `DiskBaseSectorsPerCluster`,
-  `DiskBaseBytesPerSector`, `DiskBaseFreeClusters` and `DiskBaseTotalClusters`. Sizes are byte counts,
-  and the character set the catalog was read with is kept as `DiskBaseCodePage`.
+  `DiskBaseBytesPerSector`, `DiskBaseFreeClusters` and `DiskBaseTotalClusters`. Capacity and free space
+  are given as byte counts, and the character set the catalog was read with is kept as
+  `DiskBaseCodePage`.
 
 ## Not supported
 
@@ -75,8 +76,8 @@ Imported from each DiskBase catalog:
   other file is offered for opening through it.
 - **Other catalog layouts**: a catalog whose stored version number or table layout differs from the one
   the plugin reads is refused with an error message instead of importing part of it.
-- **Entries marked as removed**: discs and saved entries the catalog flags as deleted are left out, and
-  an entry whose recorded name is empty stops the import rather than appearing as a blank row.
+- **Entries marked as removed**: a disc the catalog flags as deleted is left out, and an entry whose
+  recorded name is empty stops the import rather than appearing as a blank row.
 - **Text in other character sets**: names are decoded as the Western European character set
   (code page 1252, `windows-1252`). A catalog holding letters outside it reports that the text could not
   be decoded, and there is no setting to pick another character set.
