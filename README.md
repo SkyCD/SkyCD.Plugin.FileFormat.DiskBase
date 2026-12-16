@@ -102,5 +102,3 @@ Imported from each DiskBase catalog:
 
   The tests assemble their own synthetic `.qdr` catalogs in memory, so running them needs no DiskBase
   installation.
-
-Licensed under [MIT](LICENSE). Bundled dependencies retain their own licenses.
