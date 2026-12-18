@@ -15,7 +15,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
 {
     private readonly List<CatalogRecord> records = [];
     private readonly List<(uint Offset, string ParentId, long DirectoryOffset)> fileLists = [];
-    private readonly List<(uint Offset, Dictionary<string, object?> Properties)> descriptions = [];
+    private readonly List<(uint Offset, SkyCD.SDK.Properties.PropertiesCollection Properties)> descriptions = [];
     private int nodeCount;
 
     internal static void ValidateHeader(Stream stream)
@@ -154,7 +154,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
         }
 
         var mediaId = $"media:diskbase:{offset}";
-        var properties = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+        var properties = new SkyCD.SDK.Properties.PropertiesCollection(StringComparer.OrdinalIgnoreCase)
         {
             ["DiskBaseVolumeLabel"] = volumeLabel,
             ["DiskBaseSourcePath"] = originPath,
@@ -304,7 +304,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
     }
 
     private void AddRecord(string id, string? parentId, CatalogRecordKind kind, string name, long size,
-        Dictionary<string, object?> properties)
+        SkyCD.SDK.Properties.PropertiesCollection properties)
     {
         if (++nodeCount > DiskBaseFormat.MaximumNodes)
         {
@@ -315,13 +315,13 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
         {
             ParentId = parentId,
             Size = size,
-            Properties = new ReadOnlyDictionary<string, object?>(properties)
+            Properties = properties
         });
     }
 
-    private static Dictionary<string, object?> EntryProperties(ushort attributes, uint time)
+    private static SkyCD.SDK.Properties.PropertiesCollection EntryProperties(ushort attributes, uint time)
     {
-        var properties = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+        var properties = new SkyCD.SDK.Properties.PropertiesCollection(StringComparer.OrdinalIgnoreCase)
         {
             ["DiskBaseAttributes"] = attributes.ToString(CultureInfo.InvariantCulture),
             ["DiskBaseArchive"] = (attributes & 0x100) != 0
@@ -330,7 +330,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
         return properties;
     }
 
-    private static void AddTime(Dictionary<string, object?> properties, string key, uint value)
+    private static void AddTime(SkyCD.SDK.Properties.PropertiesCollection properties, string key, uint value)
     {
         var timestamp = DiskBaseFormat.DosTimestamp(value);
         if (timestamp is not null)
