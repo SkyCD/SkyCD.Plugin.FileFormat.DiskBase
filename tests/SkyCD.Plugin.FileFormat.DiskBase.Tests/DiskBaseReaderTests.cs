@@ -1,4 +1,6 @@
+using SkyCD.Testing;
 using System;
+using SkyCD.SDK.Models;
 using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
@@ -137,13 +139,13 @@ public sealed class DiskBaseReaderTests : IDisposable
 
         var media = records[0];
         Assert.Equal($"media:diskbase:{fixture.TreeOffset}", media.Id);
-        Assert.Equal(CatalogRecordKind.Media, media.Kind);
+        Assert.Equal(CatalogItemKind.Media, media.Kind);
         Assert.Null(media.ParentId);
         Assert.Equal("VOL", media.Properties["DiskBaseVolumeLabel"]);
         Assert.Equal(@"C:\source", media.Properties["DiskBaseSourcePath"]);
         Assert.Equal("2021-02-03T04:05:06", media.Properties["DiskBaseScanDate"]);
         var folder = records[1];
-        Assert.Equal(CatalogRecordKind.Folder, folder.Kind);
+        Assert.Equal(CatalogItemKind.Folder, folder.Kind);
         Assert.Equal(media.Id, folder.ParentId);
         Assert.Equal(folder.Id, records[2].ParentId);
         Assert.Equal("résumé", folder.Properties["Description"]);
@@ -151,7 +153,7 @@ public sealed class DiskBaseReaderTests : IDisposable
 
         var note = records[6];
         Assert.Equal($"file:diskbase:{fixture.TreeOffset + 1189}:{fixture.RootListOffset + 13}", note.Id);
-        Assert.Equal(CatalogRecordKind.File, note.Kind);
+        Assert.Equal(CatalogItemKind.File, note.Kind);
         Assert.Equal(media.Id, note.ParentId);
         Assert.Equal((long)uint.MaxValue, note.Size);
         Assert.Equal("résumé", note.Properties["Description"]);
@@ -166,7 +168,9 @@ public sealed class DiskBaseReaderTests : IDisposable
     public async Task SourceFileIsClosedBeforeTheFirstRecordIsConsumed()
     {
         var path = WriteSource(DiskBaseFixture.Create().Bytes);
-        await using var entries = new DiskBasePlugin(new RecordingTranslationService()).ReadAsync(path).Records.GetAsyncEnumerator();
+        using var catalog = new InMemoryCatalogRepository();
+        await new DiskBasePlugin(new RecordingTranslationService()).ReadAsync(path, catalog);
+        await using var entries = catalog.Items.GetAll().GetAsyncEnumerator();
         Assert.True(await entries.MoveNextAsync());
 
         using var exclusive = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
@@ -180,10 +184,13 @@ public sealed class DiskBaseReaderTests : IDisposable
         return path;
     }
 
-    private static async Task<CatalogRecord[]> ReadAsync(IFileReader plugin, string path,
+    private static async Task<CatalogItem[]> ReadAsync(IFileReader plugin, string path,
         CancellationToken cancellationToken = default)
     {
-        var (records, metadata) = plugin.ReadAsync(path, cancellationToken: cancellationToken);
+        using var catalog = new InMemoryCatalogRepository();
+        await plugin.ReadAsync(path, catalog, cancellationToken: cancellationToken);
+        var records = catalog.Items.GetAll();
+        var metadata = catalog.Properties;
         var result = await records.ToArrayAsync(cancellationToken);
         Assert.Empty(metadata);
         return result;
