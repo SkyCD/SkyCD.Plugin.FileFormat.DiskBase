@@ -1,4 +1,5 @@
 using System;
+using SkyCD.SDK.Models;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
@@ -13,7 +14,7 @@ namespace SkyCD.Plugin.FileFormat.DiskBase.Parsing;
 
 internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encoding encoding, CancellationToken cancellationToken)
 {
-    private readonly List<CatalogRecord> records = [];
+    private readonly List<CatalogItem> records = [];
     private readonly List<(uint Offset, string ParentId, long DirectoryOffset)> fileLists = [];
     private readonly List<(uint Offset, SkyCD.SDK.Properties.PropertiesCollection Properties)> descriptions = [];
     private int nodeCount;
@@ -51,7 +52,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
         }
     }
 
-    internal static IReadOnlyList<CatalogRecord> Read(Stream source, int codePage, CancellationToken cancellationToken)
+    internal static IReadOnlyList<CatalogItem> Read(Stream source, int codePage, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ValidateHeader(source);
@@ -60,7 +61,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
         return parser.ReadCatalog();
     }
 
-    private IReadOnlyList<CatalogRecord> ReadCatalog()
+    private IReadOnlyList<CatalogItem> ReadCatalog()
     {
         source.Position = DiskBaseFormat.KeyOffset + 8;
         var count = reader.ReadInt32();
@@ -178,7 +179,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
             ["DiskBaseCodePage"] = encoding.CodePage.ToString(CultureInfo.InvariantCulture)
         };
         AddTime(properties, "DiskBaseScanDate", scanDate);
-        AddRecord(mediaId, null, CatalogRecordKind.Media, name, 0, properties);
+        AddRecord(mediaId, null, CatalogItemKind.Media, name, 0, properties);
 
         var stack = new Stack<(string ParentId, int Remaining, bool Root)>();
         stack.Push((mediaId, 1, true));
@@ -240,7 +241,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
                     throw new DiskBaseEmptyDirectoryNameException();
                 }
 
-                AddRecord(id, parentId, CatalogRecordKind.Folder, directoryName, size, directoryProperties);
+                AddRecord(id, parentId, CatalogItemKind.Folder, directoryName, size, directoryProperties);
             }
 
             if (description != 0)
@@ -290,7 +291,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
             }
 
             var properties = EntryProperties(attributes, time);
-            AddRecord($"file:diskbase:{directoryOffset}:{itemOffset}", parentId, CatalogRecordKind.File, name, size, properties);
+            AddRecord($"file:diskbase:{directoryOffset}:{itemOffset}", parentId, CatalogItemKind.File, name, size, properties);
             if (description != 0)
             {
                 descriptions.Add((description, properties));
@@ -303,7 +304,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
         }
     }
 
-    private void AddRecord(string id, string? parentId, CatalogRecordKind kind, string name, long size,
+    private void AddRecord(string id, string? parentId, CatalogItemKind kind, string name, long size,
         SkyCD.SDK.Properties.PropertiesCollection properties)
     {
         if (++nodeCount > DiskBaseFormat.MaximumNodes)
@@ -311,7 +312,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
             throw new DiskBaseCatalogEntryLimitException();
         }
 
-        records.Add(new CatalogRecord(id, name, kind)
+        records.Add(new CatalogItem(id, name, kind)
         {
             ParentId = parentId,
             Size = size,

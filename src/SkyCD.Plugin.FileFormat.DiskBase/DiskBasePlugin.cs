@@ -1,4 +1,5 @@
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Models;
 using SkyCD.Plugin.FileFormat.DiskBase.Parsing;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
@@ -51,10 +52,12 @@ public sealed class DiskBasePlugin : IFileReader, IContentAwareFileFormatCapabil
         }
     }
 
-    public FileReadResult ReadAsync(string sourcePath, CancellationToken cancellationToken = default)
-        => new(ReadRecordsAsync(sourcePath, cancellationToken), ReadOnlyDictionary<string, object?>.Empty);
+    public async Task ReadAsync(string sourcePath, ICatalog catalog, CancellationToken cancellationToken = default)
+    {
+        await catalog.Items.ReplaceAsync(ReadRecordsAsync(sourcePath, cancellationToken), cancellationToken);
+    }
 
-    private async IAsyncEnumerable<CatalogRecord> ReadRecordsAsync(string sourcePath,
+    private async IAsyncEnumerable<CatalogItem> ReadRecordsAsync(string sourcePath,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var records = await Task.Run(() =>
