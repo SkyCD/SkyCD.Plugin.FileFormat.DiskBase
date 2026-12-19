@@ -15,7 +15,7 @@ public sealed class ExceptionCatalogTests
         _ = new DiskBasePlugin(registry);
 
         var catalog = Assert.IsType<EmbeddedTranslationCatalog>(registry.Catalog);
-        Assert.Equivalent(new[] { "en", "lt" }, catalog.GetSupportedCultures());
+        Assert.Equivalent(new[] { "en", "lt" }, catalog.SupportedCultures);
         Assert.Contains("disk_base_format_exception:", catalog.GetCatalog("en"));
         Assert.Contains("duomenų bazė netinkama", catalog.GetCatalog("lt"));
     }
