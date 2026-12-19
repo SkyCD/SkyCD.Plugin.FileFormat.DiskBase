@@ -9,12 +9,12 @@
         <Nullable>enable</Nullable>
         <Company>SkyCD</Company>
         <Authors>SkyCD</Authors>
-        <AssemblyTitle>DiskBase QDR Import</AssemblyTitle>
+        <AssemblyTitle>DiskBase Fileformats (readonly)</AssemblyTitle>
     </PropertyGroup>
     <PropertyGroup>
         <Version>0.1.6</Version>
         <PackageId>SkyCD.Plugin.FileFormat.DiskBase</PackageId>
-        <Description>Import DiskBase QDR catalogs.</Description>
+        <Description>Open DiskBase QDR catalogs in read-only mode.</Description>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <PackageProjectUrl>https://github.com/SkyCD/SkyCD.Plugin.FileFormat.DiskBase</PackageProjectUrl>

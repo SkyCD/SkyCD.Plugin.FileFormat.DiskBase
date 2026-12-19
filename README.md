@@ -4,14 +4,14 @@
 [![Downloads](https://img.shields.io/github/downloads/SkyCD/SkyCD.Plugin.FileFormat.DiskBase/total?style=flat-square)](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.DiskBase/releases)
 [![SkyCD v3.0+](https://img.shields.io/badge/SkyCD-v3.0%2B-blue?style=flat-square)](https://github.com/SkyCD/SkyCD/releases)
 
-# DiskBase
+# DiskBase Fileformats (readonly)
 
 This plugin lets SkyCD open catalogs saved by [DiskBase](https://sourceforge.net/projects/diskbase/),
 a program for [Windows](https://www.microsoft.com/en-us/windows) that keeps a list of the folders and
 files on every CD, DVD or drive you have recorded, so you can search that list later without putting
 the disc in the drive. With the plugin installed, a DiskBase catalog file (`.qdr`) opens in SkyCD as an
 ordinary catalog: you can step through the discs, folders and files it recorded, search for a name, and
-read the notes, sizes and dates DiskBase stored. Importing is read-only: SkyCD never changes the
+read the notes, sizes and dates DiskBase stored. Opening is read-only: SkyCD never changes the
 original file and cannot save this catalog format back.
 
 ## Installation
@@ -19,7 +19,7 @@ original file and cannot save this catalog format back.
 ### From the SkyCD marketplace (recommended)
 
 1. Open SkyCD and go to **Options → Plugins**.
-2. Search for "DiskBase" in the marketplace and choose **Install**.
+2. Search for "DiskBase Fileformats (readonly)" in the marketplace and choose **Install**.
 3. SkyCD activates the plugin; restart is not required.
 
 ### Manual installation
