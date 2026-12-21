@@ -1,9 +1,11 @@
-using SkyCD.SDK.Services;
-using SkyCD.SDK.Models;
-using SkyCD.Plugin.FileFormat.DiskBase.Parsing;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
 using SkyCD.SDK.Localization;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
+using SkyCD.Plugin.FileFormat.DiskBase.Parsing;
+
+using SkyCD.SDK.FileFormats;
+using SkyCD.SDK.FileFormats.Detection;
+using SkyCD.SDK.FileFormats.Reading;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
@@ -14,7 +16,7 @@ using System;
 
 namespace SkyCD.Plugin.FileFormat.DiskBase;
 
-public sealed class DiskBasePlugin : IFileReader, IContentAwareFileFormatCapability
+public sealed class DiskBasePlugin : IFileReaderCapability, IContentAwareFileFormatCapability
 {
     internal int CodePage { get; init; } = 1252;
 

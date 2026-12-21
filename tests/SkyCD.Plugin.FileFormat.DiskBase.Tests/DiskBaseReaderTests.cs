@@ -1,6 +1,6 @@
 using SkyCD.Testing;
 using System;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
@@ -8,8 +8,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.FileFormat.DiskBase.Exceptions;
 using SkyCD.Plugin.FileFormat.DiskBase.Parsing;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
+
+using SkyCD.SDK.FileFormats.Reading;
+using SkyCD.SDK.FileFormats.Writing;
 using Xunit;
 
 namespace SkyCD.Plugin.FileFormat.DiskBase.Tests;
@@ -105,8 +106,8 @@ public sealed class DiskBaseReaderTests : IDisposable
     {
         var path = WriteSource(DiskBaseFixture.Create().Bytes);
         var plugin = new DiskBasePlugin(new RecordingTranslationService());
-        Assert.IsAssignableFrom<IFileReader>(plugin);
-        Assert.IsNotAssignableFrom<IFileWriter>(plugin);
+        Assert.IsAssignableFrom<IFileReaderCapability>(plugin);
+        Assert.IsNotAssignableFrom<IFileWriterCapability>(plugin);
         Assert.Equal("diskbase-qdr", plugin.SupportedFormat.FormatId);
         Assert.True(plugin.SupportedFormat.CanRead);
         Assert.False(plugin.SupportedFormat.CanWrite);
@@ -184,7 +185,7 @@ public sealed class DiskBaseReaderTests : IDisposable
         return path;
     }
 
-    private static async Task<CatalogItem[]> ReadAsync(IFileReader plugin, string path,
+    private static async Task<CatalogItem[]> ReadAsync(IFileReaderCapability plugin, string path,
         CancellationToken cancellationToken = default)
     {
         using var catalog = new InMemoryCatalogRepository();
