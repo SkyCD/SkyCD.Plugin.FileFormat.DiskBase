@@ -1,5 +1,5 @@
 using System;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading;
 using SkyCD.Plugin.FileFormat.DiskBase.Exceptions;
 using SkyCD.Plugin.FileFormat.DiskBase.Models;
-using SkyCD.SDK.Capabilities.Catalog;
+
 
 namespace SkyCD.Plugin.FileFormat.DiskBase.Parsing;
 
@@ -16,7 +16,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
 {
     private readonly List<CatalogItem> records = [];
     private readonly List<(uint Offset, string ParentId, long DirectoryOffset)> fileLists = [];
-    private readonly List<(uint Offset, SkyCD.SDK.Properties.PropertiesCollection Properties)> descriptions = [];
+    private readonly List<(uint Offset, SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection Properties)> descriptions = [];
     private int nodeCount;
 
     internal static void ValidateHeader(Stream stream)
@@ -155,7 +155,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
         }
 
         var mediaId = $"media:diskbase:{offset}";
-        var properties = new SkyCD.SDK.Properties.PropertiesCollection(StringComparer.OrdinalIgnoreCase)
+        var properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(StringComparer.OrdinalIgnoreCase)
         {
             ["DiskBaseVolumeLabel"] = volumeLabel,
             ["DiskBaseSourcePath"] = originPath,
@@ -305,7 +305,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
     }
 
     private void AddRecord(string id, string? parentId, CatalogItemKind kind, string name, long size,
-        SkyCD.SDK.Properties.PropertiesCollection properties)
+        SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection properties)
     {
         if (++nodeCount > DiskBaseFormat.MaximumNodes)
         {
@@ -320,9 +320,9 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
         });
     }
 
-    private static SkyCD.SDK.Properties.PropertiesCollection EntryProperties(ushort attributes, uint time)
+    private static SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection EntryProperties(ushort attributes, uint time)
     {
-        var properties = new SkyCD.SDK.Properties.PropertiesCollection(StringComparer.OrdinalIgnoreCase)
+        var properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(StringComparer.OrdinalIgnoreCase)
         {
             ["DiskBaseAttributes"] = attributes.ToString(CultureInfo.InvariantCulture),
             ["DiskBaseArchive"] = (attributes & 0x100) != 0
@@ -331,7 +331,7 @@ internal sealed class DiskBaseReader(Stream source, BinaryReader reader, Encodin
         return properties;
     }
 
-    private static void AddTime(SkyCD.SDK.Properties.PropertiesCollection properties, string key, uint value)
+    private static void AddTime(SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection properties, string key, uint value)
     {
         var timestamp = DiskBaseFormat.DosTimestamp(value);
         if (timestamp is not null)
