@@ -12,7 +12,7 @@
         <AssemblyTitle>DiskBase Fileformats (readonly)</AssemblyTitle>
     </PropertyGroup>
     <PropertyGroup>
-        <Version>0.1.8</Version>
+        <Version>0.1.9</Version>
         <PackageId>SkyCD.Plugin.FileFormat.DiskBase</PackageId>
         <Description>Open DiskBase QDR catalogs in read-only mode.</Description>
         <PackageReadmeFile>README.md</PackageReadmeFile>
@@ -26,5 +26,8 @@
     <ItemGroup>
         <EmbeddedResource Include="Translations/*.yaml" />
         <None Include="../../README.md;../../LICENSE" Pack="true" PackagePath="/" />
+    </ItemGroup>
+    <ItemGroup>
+        <None Include="../../third-party-licenses/**" Pack="true" PackagePath="third-party-licenses/" />
     </ItemGroup>
 </Project>
